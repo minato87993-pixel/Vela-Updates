@@ -1,0 +1,28 @@
+name: Publish Vela
+on:
+  push:
+    branches: [main]
+    paths: ['packages/*.b64']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Publish verified ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          f=$(ls packages/*.b64 | sort -V | tail -1)
+          [[ "$f" =~ ^packages/([0-9]+\.[0-9]+\.[0-9]+)\.b64$ ]]
+          v=${BASH_REMATCH[1]}
+          base64 -d "$f" > Vela-x64.zip
+          unzip -t Vela-x64.zip
+          test "$(unzip -p Vela-x64.zip version.txt | tr -d '\r\n')" = "$v"
+          sha256sum Vela-x64.zip > SHA256SUMS.txt
+          gh release create "v$v" Vela-x64.zip SHA256SUMS.txt --target "$GITHUB_SHA" --title "Vela $v · Windows x64" --notes-file CHANGELOG.md
